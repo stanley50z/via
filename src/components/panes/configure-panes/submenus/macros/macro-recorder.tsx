@@ -32,15 +32,7 @@ import {
 } from 'src/store/settingsSlice';
 import {useDispatch} from 'react-redux';
 import { useTranslation } from 'react-i18next';
-
-declare global {
-  interface Navigator {
-    keyboard: {
-      unlock(): Promise<void>;
-      lock(): Promise<void>;
-    };
-  }
-}
+import {lockKeyboard, unlockKeyboard} from 'src/utils/keyboard-lock';
 
 const NoMacroRecorded = styled.div`
   font-style: italic;
@@ -165,12 +157,12 @@ export const MacroRecorder: React.FC<{
     async (isRecording: boolean) => {
       setIsRecording(isRecording);
       if (isRecording) {
-        await navigator.keyboard.lock();
+        await lockKeyboard();
         setKeycodeSequence([]);
         setShowOriginalMacro(false);
         setUseRecordingSettings(true);
       } else {
-        navigator.keyboard.unlock();
+        unlockKeyboard();
         if (smartOptimizeEnabled) {
           setKeycodeSequence(optimizeKeycodeSequence(keycodeSequence));
         } else {

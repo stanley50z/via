@@ -99,7 +99,7 @@ const findField = (fields: Field[], value: O2ProfileValue) =>
 
 export type O2ProfileAPI = Pick<
   KeyboardAPI,
-  'kbAddr' | 'getCustomMenuValue' | 'setCustomMenuValue' | 'commitCustomMenu'
+  'getCustomMenuValue' | 'setCustomMenuValue' | 'commitCustomMenu'
 >;
 
 const CUSTOM_MENU_SET_VALUE = 0x07;
@@ -119,18 +119,6 @@ export const formatFirmwareVersion = (version: number) =>
   version >= 0x10000
     ? `${version >> 16}.${(version >> 8) & 0xff}.${version & 0xff}`
     : `${version}`;
-
-// The joystick preview switches both joysticks to Mouse Mode while it is open.
-// It registers the modes it replaced here so backups store those instead.
-const temporaryModes = new Map<string, {left: number; right: number}>();
-
-export const setTemporaryJoystickModes = (
-  kbAddr: string,
-  persisted: {left: number; right: number} | null,
-) => {
-  if (persisted) temporaryModes.set(kbAddr, persisted);
-  else temporaryModes.delete(kbAddr);
-};
 
 // Reads the settings the keyboard keeps across power cycles, in file order.
 export const readO2Profile = async (
@@ -157,11 +145,6 @@ export const readO2Profile = async (
   }));
   const mode = (id: number) =>
     values.find((v) => v.channel === JOYSTICK_CHANNEL && v.id === id)!;
-  const preview = temporaryModes.get(api.kbAddr);
-  if (preview) {
-    mode(LEFT_MODE_ID).data = [preview.left];
-    mode(RIGHT_MODE_ID).data = [preview.right];
-  }
   // In Hold, firmware saves Keys Mode; the live mode is the held SWM state.
   if (mode(SWITCH_MODE_BEHAVIOR_ID).data[0] === HOLD_BEHAVIOR) {
     mode(LEFT_MODE_ID).data = [KEYS_MODE];

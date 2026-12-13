@@ -8,7 +8,6 @@ import {
   parseO2Profile,
   readO2Profile,
   serializeSaveFile,
-  setTemporaryJoystickModes,
   writeO2Profile,
   type ViaSaveFile,
 } from '../src/utils/o2-profile';
@@ -200,18 +199,15 @@ test('Restore Defaults and EEPROM reset are recognized; versions display as rele
   assert.equal(formatFirmwareVersion(131840), '2.3.0');
 });
 
-test('the joystick preview and SWM Hold never reach the saved modes', async () => {
+test('backups record the stored modes, and Keys Mode under SWM Hold', async () => {
   const device = await customizedDevice();
   const {api} = simulatedTarget(device);
   const modes = async () =>
     (await readO2Profile(api, true)).values.filter((v) => v.channel === 0 && v.id <= 2);
 
-  setTemporaryJoystickModes(api.kbAddr, {left: 3, right: 2});
-  await api.setCustomMenuValue(0, 1, 2);
+  await api.setCustomMenuValue(0, 1, 3);
   await api.setCustomMenuValue(0, 2, 2);
   assert.deepEqual((await modes()).map((v) => v.data), [[3], [2]]);
-  setTemporaryJoystickModes(api.kbAddr, null);
-  assert.deepEqual((await modes()).map((v) => v.data), [[2], [2]]);
 
   // In Hold the firmware saves Keys Mode; a held SWM shows Mouse live.
   await api.setCustomMenuValue(0, 26, 1);

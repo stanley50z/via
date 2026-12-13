@@ -15,6 +15,15 @@ Local verification artifacts are in `.codex-logs/language/`: `build.log`,
 `tests.log`, `server.log`, `browser.log` (including any walkthrough stack traces),
 `walkthrough.json`, and screenshots. This directory is ignored by Git.
 
+## Macro recording
+
+`keyboard-lock.test.ts` checks that macro recording starts and stops when
+Keyboard Lock is refused or missing. Chrome refuses the lock inside the
+website's `/config/` iframe, and only a top-level fullscreen page can capture
+reserved keys such as Esc. Ordinary keys record either way.
+`src/utils/keyboard-lock.ts` and this test are identical in the website's
+embedded copy (`website/packages/via`); change both together.
+
 ## Hardware safety
 
 Never change a physically connected keyboard's settings for testing. This includes
@@ -50,15 +59,26 @@ non-monotone curves with disjoint no-movement bands, raised origins that cause
 drift, and invalid firmware settings. The indicator describes each joystick's
 contribution; opposing reports from both joysticks can still cancel each other.
 
+## Joystick pane modes and saves
+
+O2 firmware saves every channel-0 set to EEPROM as it arrives, and a reload or
+unplug runs no cleanup. The Joystick pane therefore never writes joystick
+modes; it only notes that sticks move the pointer in Mouse Mode.
+`joystick-pane.test.ts` mounts the real pane against the simulated O2 with a
+minimal React renderer (`react-reconciler`, no DOM). It checks that opening the
+pane sends no writes and the modes survive a simulated reboot, that Save Left
+Curve and Save Both store the expected 16-byte curves, and that failed curve or
+sensitivity writes are reported instead of shown as saved. The website's
+embedded copy has its own version of this test; change both together.
+
 ## O2 profile backup and restore
 
 `o2-profile.test.ts` runs Save + Load and the automatic backups against
 `sim/o2-device.mjs`, a simulated O2 that answers VIA's raw-HID reports with the
 firmware's save rules (Hold saves Keys Mode, lighting changes apply only while
 lighting is on and persist on save). The Node tests cover the file round trip,
-older layout-only files, invalid files, the joystick preview's temporary
-modes, the lighting write order, and the offer to carry settings to a new
-firmware version.
+older layout-only files, invalid files, the stored joystick modes, the lighting
+write order, and the offer to carry settings to a new firmware version.
 
 `fixtures/o2-profile/` holds the files shared byte for byte with the website's
 embedded VIA (`website/packages/via`). Regenerate them only together with that

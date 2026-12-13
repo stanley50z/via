@@ -111,13 +111,12 @@ test('a saved English choice is not overridden by a Chinese browser', async () =
   assert.equal(values.get('i18nextLng'), 'en');
 });
 
-test('mode status translates mode names and unknown-mode numbers', async () => {
+test('the Joystick pane names the Mouse Mode setting in Chinese', async () => {
   const {i18n} = await detectLanguage(['zh-CN']);
-  const key =
-    'Both joysticks set to Mouse mode. Previous — Left: {{left}}, Right: {{right}}';
   assert.equal(
-    i18n.t(key, {left: i18n.t('Gaming'), right: i18n.t('Keypad')}),
-    '两个摇杆均已设为鼠标模式。原模式：左侧 游戏，右侧 按键',
+    i18n.t(
+      'Only joysticks in Mouse Mode move the pointer. Change modes in Configure > Joysticks > Mode Settings.',
+    ),
+    `只有处于${i18n.t('Mouse Mode')}的摇杆会移动指针。可在“${i18n.t('Configure')} > ${i18n.t('Joysticks')} > ${i18n.t('Mode Settings')}”中更改模式。`,
   );
-  assert.equal(i18n.t('Unknown ({{mode}})', {mode: 7}), '未知 (7)');
 });

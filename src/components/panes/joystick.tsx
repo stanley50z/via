@@ -16,13 +16,9 @@ import {RecenterJoysticks} from './recenter-joysticks';
 import type {KeyboardAPI} from 'src/utils/keyboard-api';
 import {createMouseResponse} from 'src/utils/joystick-mouse';
 import type {JoystickSide} from 'src/utils/joystick-mouse';
-import {setTemporaryJoystickModes} from 'src/utils/o2-profile';
 
-// Custom menu channel and IDs for joystick modes (from keyboard definition)
+// Custom menu channel and value IDs (from keyboard definition)
 const JOYSTICK_CHANNEL = 0;
-const LEFT_MODE_ID = 1;
-const RIGHT_MODE_ID = 2;
-const MOUSE_MODE = 2; // Mode 2 = Pointing Device (mouse)
 const RAW_AXES_ID = 32; // 4 bytes: signed percentages [Lx, Ly, Rx, Ry]
 const LEFT_SENS_ID = 17;
 const RIGHT_SENS_ID = 18;
@@ -290,14 +286,12 @@ export const Joystick: FC = () => {
   );
 };
 
-const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
+export const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
   const {t} = useTranslation();
   const [leftPos, setLeftPos] = useState<JoystickPosition>({x: 0, y: 0});
   const [rightPos, setRightPos] = useState<JoystickPosition>({x: 0, y: 0});
   const [connected, setConnected] = useState(false);
-  const [modeStatus, setModeStatus] = useState<
-    string | {key: string; left: number; right: number}
-  >('');
+  const [loadError, setLoadError] = useState('');
   const [leftSens, setLeftSens] = useState(128);
   const [rightSens, setRightSens] = useState(128);
   const [curves, setCurves] = useState<Record<JoystickSide, number[] | null>>({
@@ -315,63 +309,17 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
     [],
   );
 
-  const prevLeftModeRef = useRef<number | null>(null);
-  const prevRightModeRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
 
-  // Set joystick modes to Mouse on mount, restore on unmount
+  // Reads settings only. O2 firmware saves every mode write immediately, and a
+  // reload or unplug skips any cleanup, so a temporary Mouse Mode would stick.
   useEffect(() => {
     if (!api) return;
 
     cancelledRef.current = false;
 
-    const activateMouseMode = async () => {
+    const loadSettings = async () => {
       try {
-        setModeStatus('Reading current joystick modes...');
-
-        const leftModeRes = await api.getCustomMenuValue([
-          JOYSTICK_CHANNEL,
-          LEFT_MODE_ID,
-        ]);
-        const rightModeRes = await api.getCustomMenuValue([
-          JOYSTICK_CHANNEL,
-          RIGHT_MODE_ID,
-        ]);
-
-        const leftMode = leftModeRes[1];
-        const rightMode = rightModeRes[1];
-
-        if (cancelledRef.current) return;
-
-        prevLeftModeRef.current = leftMode;
-        prevRightModeRef.current = rightMode;
-        // Backups keep these modes, not the preview's Mouse Mode.
-        setTemporaryJoystickModes(api.kbAddr, {
-          left: leftMode,
-          right: rightMode,
-        });
-
-        setModeStatus({
-          key: 'Previous modes — Left: {{left}}, Right: {{right}}. Switching to Mouse mode...',
-          left: leftMode,
-          right: rightMode,
-        });
-
-        if (leftMode !== MOUSE_MODE) {
-          await api.setCustomMenuValue(
-            JOYSTICK_CHANNEL,
-            LEFT_MODE_ID,
-            MOUSE_MODE,
-          );
-        }
-        if (rightMode !== MOUSE_MODE) {
-          await api.setCustomMenuValue(
-            JOYSTICK_CHANNEL,
-            RIGHT_MODE_ID,
-            MOUSE_MODE,
-          );
-        }
-
         // Load current sensitivity values
         const lSensRes = await api.getCustomMenuValue([
           JOYSTICK_CHANNEL,
@@ -394,49 +342,21 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
           setRightSens(rSensRes[1]);
           setSensKnown({left: true, right: true});
           setConnected(true);
-          setModeStatus({
-            key: 'Both joysticks set to Mouse mode. Previous — Left: {{left}}, Right: {{right}}',
-            left: leftMode,
-            right: rightMode,
-          });
         }
       } catch (e) {
-        console.error('Failed to set joystick modes:', e);
+        console.error('Failed to read joystick settings:', e);
         if (!cancelledRef.current) {
-          setModeStatus('Failed to set joystick modes. Is a device connected?');
+          setLoadError(
+            'Failed to read joystick settings. Is a device connected?',
+          );
         }
       }
     };
 
-    activateMouseMode();
+    loadSettings();
 
     return () => {
       cancelledRef.current = true;
-      const restoreModes = async () => {
-        try {
-          if (prevLeftModeRef.current !== null) {
-            await api.setCustomMenuValue(
-              JOYSTICK_CHANNEL,
-              LEFT_MODE_ID,
-              prevLeftModeRef.current,
-            );
-          }
-          if (prevRightModeRef.current !== null) {
-            await api.setCustomMenuValue(
-              JOYSTICK_CHANNEL,
-              RIGHT_MODE_ID,
-              prevRightModeRef.current,
-            );
-          }
-        } catch (e) {
-          console.error('Failed to restore joystick modes:', e);
-        } finally {
-          // A failed restore leaves the keyboard in Mouse Mode; backups then
-          // record what the keyboard actually stores.
-          setTemporaryJoystickModes(api.kbAddr, null);
-        }
-      };
-      restoreModes();
     };
   }, [api]);
 
@@ -514,24 +434,16 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
       <StatusBar>
         <span>
           <StatusDot $connected={connected} />
-          {t(
-            connected ? 'Connected — joysticks in Mouse mode' : 'Connecting...',
-          )}
+          {t(connected ? 'Connected' : 'Connecting...')}
         </span>
         <RecenterJoysticks key={api?.kbAddr} connected={connected} />
       </StatusBar>
-      {modeStatus && (
-        <StatusBar style={{fontSize: 12, opacity: 0.6}}>
-          {typeof modeStatus === 'string'
-            ? t(modeStatus)
-            : t(modeStatus.key, {
-                left: t(getModeName(modeStatus.left), {mode: modeStatus.left}),
-                right: t(getModeName(modeStatus.right), {
-                  mode: modeStatus.right,
-                }),
-              })}
-        </StatusBar>
-      )}
+      <StatusBar style={{fontSize: 12, opacity: 0.6}}>
+        {t(
+          'Only joysticks in Mouse Mode move the pointer. Change modes in Configure > Joysticks > Mode Settings.',
+        )}
+      </StatusBar>
+      {loadError && <StatusBar role="alert">{t(loadError)}</StatusBar>}
       {settingsError && <StatusBar role="alert">{t(settingsError)}</StatusBar>}
       {axesError && <StatusBar role="alert">{t(axesError)}</StatusBar>}
       <JoystickContainer>
@@ -581,19 +493,3 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
     </JoystickPane>
   );
 };
-
-// Returns translation keys so language changes do not restart HID effects.
-function getModeName(mode: number): string {
-  switch (mode) {
-    case 0:
-      return 'Controller Mode';
-    case 1:
-      return 'Keys Mode';
-    case 2:
-      return 'Mouse Mode';
-    case 3:
-      return '8-way Mode';
-    default:
-      return 'Unknown ({{mode}})';
-  }
-}

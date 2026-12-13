@@ -77,7 +77,7 @@ export const MacroEditControls: React.FC<{
       onClick={() => {
         recordingToggleChange(!isRecording);
       }}
-      disabled={!isFullscreen}
+      disabled={!isFullscreen && !isRecording}
     >
       <FontAwesomeIcon
         size={'sm'}
@@ -85,10 +85,10 @@ export const MacroEditControls: React.FC<{
         icon={isRecording ? faSquare : faCircle}
       />
       <IconButtonTooltip>
-        {isFullscreen
-          ? isRecording
-            ? t('Stop Recording')
-            : t('Record Keystrokes')
+        {isRecording
+          ? t('Stop Recording')
+          : isFullscreen
+          ? t('Record Keystrokes')
           : t('Can only record when fullscreen')}
       </IconButtonTooltip>
     </IconButtonContainer>
