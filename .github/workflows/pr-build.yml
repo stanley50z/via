@@ -11,14 +11,16 @@ jobs:
     name: Build
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Use Bun
-        uses: oven-sh/setup-bun@v1
-      - name: bun install, and start
+        uses: oven-sh/setup-bun@v2
+      - name: Install and build
         run: |
-          bun install
-          bun run refresh-kbs
+          bun install --frozen-lockfile
           bun run build
+      # Includes the bundled O2 definition checks.
+      - name: Test
+        run: bun run test

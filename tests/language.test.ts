@@ -15,6 +15,7 @@ test('Chinese includes the OS Keyboard controls and curve presets', async () => 
     interpolation: {escapeValue: false},
   });
   assert.equal(i18n.t('Mouse Sensitivity'), '鼠标灵敏度');
+  assert.equal(i18n.t('Sticky (Keys Mode)'), '粘滞（按键映射模式）');
   assert.equal(i18n.t('Left Joystick'), '左摇杆');
   assert.equal(i18n.t('Mouse Speed Curve'), '鼠标速度曲线');
   assert.equal(i18n.t('Linear'), '线性');

@@ -42,6 +42,7 @@ const Slider = styled.span<{$ischecked?: boolean}>`
 `;
 
 type Props = {
+  'aria-label'?: string;
   isChecked: boolean;
   onChange: (val: boolean) => void;
 };
@@ -69,6 +70,7 @@ export function AccentSlider(props: Props) {
   return (
     <Switch>
       <HiddenInput
+        aria-label={props['aria-label']}
         ref={ref}
         type="checkbox"
         checked={isHiddenChecked}

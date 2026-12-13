@@ -14,7 +14,6 @@ the choice is saved in the browser's `i18nextLng` localStorage entry.
 Local verification artifacts are in `.codex-logs/language/`: `build.log`,
 `tests.log`, `server.log`, `browser.log` (including any walkthrough stack traces),
 `walkthrough.json`, and screenshots. This directory is ignored by Git.
-On this checkout its absolute path is `C:\OS Keyboard\code\via\.codex-logs\language`.
 
 ## Hardware safety
 
@@ -50,3 +49,37 @@ The tests also cover the 19%/sensitivity-67 regression, independent axis cutoffs
 non-monotone curves with disjoint no-movement bands, raised origins that cause
 drift, and invalid firmware settings. The indicator describes each joystick's
 contribution; opposing reports from both joysticks can still cancel each other.
+
+## O2 profile backup and restore
+
+`o2-profile.test.ts` runs Save + Load and the automatic backups against
+`sim/o2-device.mjs`, a simulated O2 that answers VIA's raw-HID reports with the
+firmware's save rules (Hold saves Keys Mode, lighting changes apply only while
+lighting is on and persist on save). The Node tests cover the file round trip,
+older layout-only files, invalid files, the joystick preview's temporary
+modes, the lighting write order, and the offer to carry settings to a new
+firmware version.
+
+`fixtures/o2-profile/` holds the files shared byte for byte with the website's
+embedded VIA (`website/packages/via`). Regenerate them only together with that
+copy: `node --import tsx tests/sim/write-o2-fixtures.ts`.
+
+To try the real VIA UI with the simulated O2 instead of a keyboard, run
+`npx vite --config tests/sim/vite.config.ts` and open http://127.0.0.1:43199/
+in a browser profile that has no WebHID permissions, for example a fresh
+headless Chrome started with `--user-data-dir=<temp dir> --disable-features=WebHID`.
+The page's only entry script is `sim/boot.mjs`, which installs the simulator
+before importing VIA, so a simulator error stops the page instead of reaching
+real WebHID. The server refuses any page that would load VIA directly. A panel in the corner replugs the keyboard, resets
+its settings on the same firmware version, or flashes the next release
+version (1, then 2.3.0, 2.4.0, ...) with factory settings.
+
+The automatic backup keeps one backup per firmware version, as reported by
+`VIA_FIRMWARE_VERSION` (`0x00020300` is shown as 2.3.0). The first change after
+each connect keeps the replaced backup as that version's previous copy. When
+a keyboard connects with settings that differ from its version's backup in
+more than the SWM-toggled joystick modes and Gaming Mode, backups pause until
+the user restores or keeps. Restore Defaults and EEPROM reset never update
+the backup.
+
+Browser checks save logs and screenshots under `.codex-logs/o2-profile/` at the repository root.

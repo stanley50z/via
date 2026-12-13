@@ -12,9 +12,11 @@ import {Pane} from './pane';
 import {useAppSelector} from 'src/store/hooks';
 import {getSelectedKeyboardAPI} from 'src/store/devicesSlice';
 import {SpeedCurveEditor} from './speed-curve-editor';
+import {RecenterJoysticks} from './recenter-joysticks';
 import type {KeyboardAPI} from 'src/utils/keyboard-api';
 import {createMouseResponse} from 'src/utils/joystick-mouse';
 import type {JoystickSide} from 'src/utils/joystick-mouse';
+import {setTemporaryJoystickModes} from 'src/utils/o2-profile';
 
 // Custom menu channel and IDs for joystick modes (from keyboard definition)
 const JOYSTICK_CHANNEL = 0;
@@ -43,7 +45,7 @@ const JoystickContainer = styled.div`
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  padding: 40px;
+  padding: 16px 24px 24px;
 `;
 
 const JoystickWrapper = styled.div`
@@ -68,11 +70,12 @@ const CoordLabel = styled.div`
 
 const StatusBar = styled.div`
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  color: var(--color_label);
+  padding: 5px 12px;
+  color: var(--color_label-highlighted);
   font-size: 14px;
 `;
 
@@ -342,6 +345,11 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
 
         prevLeftModeRef.current = leftMode;
         prevRightModeRef.current = rightMode;
+        // Backups keep these modes, not the preview's Mouse Mode.
+        setTemporaryJoystickModes(api.kbAddr, {
+          left: leftMode,
+          right: rightMode,
+        });
 
         setModeStatus({
           key: 'Previous modes — Left: {{left}}, Right: {{right}}. Switching to Mouse mode...',
@@ -422,6 +430,10 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
           }
         } catch (e) {
           console.error('Failed to restore joystick modes:', e);
+        } finally {
+          // A failed restore leaves the keyboard in Mouse Mode; backups then
+          // record what the keyboard actually stores.
+          setTemporaryJoystickModes(api.kbAddr, null);
         }
       };
       restoreModes();
@@ -506,6 +518,7 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
             connected ? 'Connected — joysticks in Mouse mode' : 'Connecting...',
           )}
         </span>
+        <RecenterJoysticks key={api?.kbAddr} connected={connected} />
       </StatusBar>
       {modeStatus && (
         <StatusBar style={{fontSize: 12, opacity: 0.6}}>
@@ -573,13 +586,13 @@ const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
 function getModeName(mode: number): string {
   switch (mode) {
     case 0:
-      return 'HID Joystick';
+      return 'Controller Mode';
     case 1:
-      return 'Keypad';
+      return 'Keys Mode';
     case 2:
-      return 'Pointing Device';
+      return 'Mouse Mode';
     case 3:
-      return 'Gaming';
+      return '8-way Mode';
     default:
       return 'Unknown ({{mode}})';
   }

@@ -27,7 +27,7 @@ import {useLocation} from 'wouter';
 import fullKeyboardDefinition from '../../../utils/test-keyboard-definition.json';
 import {TestContext} from '../../panes/test';
 import {getKeyboardCanvas} from './configure';
-const EMPTY_ARR = [] as any[];
+const EMPTY_ARR: TestKeyState[] = [];
 const EMPTY_KEYMAP: number[] = [];
 export const Test = (props: {dimensions?: DOMRect; nDimension: NDimension}) => {
   const dispatch = useAppDispatch();
@@ -50,9 +50,9 @@ export const Test = (props: {dimensions?: DOMRect; nDimension: NDimension}) => {
   );
   const [matrixPressedKeys, setMatrixPressedKeys] = useMatrixTest(
     isTestMatrixEnabled && isShowingTest,
-    api as any,
-    device as any,
-    selectedDefinition as any,
+    api || undefined,
+    device ?? undefined,
+    selectedDefinition ?? undefined,
   );
 
   const clearTestKeys = useCallback(() => {
@@ -79,18 +79,6 @@ export const Test = (props: {dimensions?: DOMRect; nDimension: NDimension}) => {
     }
   }, [path]); // Empty array ensures that effect is only run on mount and unmount
 
-  const matrixPressedKeysMapped =
-    isTestMatrixEnabled && keyDefinitions
-      ? keyDefinitions.map(
-          ({row, col}: {row: number; col: number}) =>
-            selectedDefinition &&
-            matrixPressedKeys[
-              (row * selectedDefinition.matrix.cols +
-                col) as keyof typeof matrixPressedKeys
-            ],
-        )
-      : [];
-
   const testDefinition = isTestMatrixEnabled
     ? selectedDefinition
     : fullKeyboardDefinition;
@@ -102,28 +90,17 @@ export const Test = (props: {dimensions?: DOMRect; nDimension: NDimension}) => {
     return null;
   }
 
-  const testPressedKeys = isTestMatrixEnabled
-    ? (matrixPressedKeysMapped as TestKeyState[])
-    : (globalPressedKeys as TestKeyState[]);
-
   const {partitionedKeys} = useMemo(
     () => getKeyboardRowPartitions(testKeys as VIAKey[]),
     [testKeys],
   );
-  const testPressedKeys2 = isTestMatrixEnabled
-    ? (matrixPressedKeys as TestKeyState[])
-    : (globalPressedKeys as TestKeyState[]);
-  const partitionedPressedKeys: TestKeyState[][] = partitionedKeys.map(
-    (rowArray) => {
-      return rowArray.map(
-        ({row, col}: {row: number; col: number}) =>
-          testPressedKeys2[
-            (row * testDefinition.matrix.cols +
-              col) as keyof typeof testPressedKeys2
-          ],
-      ) as TestKeyState[];
-    },
-  );
+  const pressedKeys = isTestMatrixEnabled ? matrixPressedKeys : globalPressedKeys;
+  const keyState = ({row, col}: VIAKey) =>
+    pressedKeys[row * testDefinition.matrix.cols + col];
+  const testPressedKeys = isTestMatrixEnabled
+    ? keyDefinitions?.map(keyState)
+    : globalPressedKeys;
+  const partitionedPressedKeys = partitionedKeys.map((row) => row.map(keyState));
 
   return (
     <>

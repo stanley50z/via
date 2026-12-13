@@ -37,6 +37,7 @@ import {OVERRIDE_HID_CHECK} from 'src/utils/override';
 import {KeyboardValue} from 'src/utils/keyboard-api';
 import {useTranslation} from 'react-i18next';
 import {MessageDialog} from './inputs/message-dialog';
+import {ProfilePortDialog} from './profile-port-dialog';
 import {formatNumberAsHex} from 'src/utils/format';
 
 const ErrorHome = styled.div`
@@ -255,6 +256,7 @@ export const Home: React.FC<HomeProps> = (props) => {
           )}
         </MessageDialog>
       )}
+      <ProfilePortDialog />
       {props.children}
     </>
   );

@@ -16,6 +16,8 @@ import {
 import {CenterPane} from '../../pane';
 import {title, component} from '../../../icons/lightbulb';
 import {VIACustomItem} from './custom-control';
+import {O2JoystickSettings} from './o2-joystick-settings';
+import {O2_VENDOR_PRODUCT_ID} from 'src/utils/o2-profile';
 import {evalExpr} from '@the-via/pelpi';
 import type {
   VIAMenu,
@@ -112,26 +114,32 @@ function itemGenerator(
   }
 }
 
-const MenuComponent = React.memo((props: any) => (
-  <>
-    {props.elem.content
-      .flatMap((elem: any) => itemGenerator(elem, props))
-      .map((itemProps: any) => (
-        <VIACustomItem
-          {...itemProps}
-          updateValue={props.updateCustomMenuValue}
-          updateRangeValue={props.updateCustomMenuRangeValue}
-          rangeControls={props.rangeControls}
-          menuData={props.selectedCustomMenuData}
-          value={
-            isCustomMenuCommandContent(itemProps.content)
-              ? props.selectedCustomMenuData[itemProps.content[0]]
-              : undefined
-          }
-        />
-      ))}
-  </>
-));
+const MenuComponent = React.memo((props: any) => {
+  const controls = props.elem.content
+    .flatMap((elem: any) => itemGenerator(elem, props))
+    .map((item: any) => (
+      <VIACustomItem
+        {...item}
+        key={item._id}
+        updateValue={props.updateCustomMenuValue}
+        updateRangeValue={props.updateCustomMenuRangeValue}
+        rangeControls={props.rangeControls}
+        menuData={props.selectedCustomMenuData}
+        value={
+          isCustomMenuCommandContent(item.content)
+            ? props.selectedCustomMenuData[item.content[0]]
+            : undefined
+        }
+      />
+    ));
+  if (
+    props.selectedDefinition.vendorProductId === O2_VENDOR_PRODUCT_ID &&
+    props.viaMenu.label === 'Joysticks'
+  ) {
+    return <O2JoystickSettings controls={controls} />;
+  }
+  return <>{controls}</>;
+});
 
 const MenuBuilder = (elem: any) => (props: any) => (
   <MenuComponent {...props} key={elem._id} elem={elem} />

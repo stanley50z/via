@@ -5,6 +5,7 @@ import {AccentSlider} from '../../../inputs/accent-slider';
 import {AccentSelect} from '../../../inputs/accent-select';
 import {AccentRange, RangeValueDisplay} from '../../../inputs/accent-range';
 import {ControlRow, Label, Detail} from '../../grid';
+import {RecenterJoysticks} from '../../recenter-joysticks';
 import type {VIADefinitionV2, VIADefinitionV3, VIAItem} from '@the-via/reader';
 import type {LightingData} from '../../../../types/types';
 import {ArrayColorPicker} from '../../../inputs/color-picker';
@@ -37,7 +38,7 @@ export const VIACustomItem = React.memo(
   (props: VIACustomControlProps & {_id: string}) => {
     const {t} = useTranslation();
     return (
-      <ControlRow id={props._id}>
+      <ControlRow id={props._id} data-setting={props.content[0]}>
         <Label>{t(props.label)}</Label>
         <Detail>
           {'type' in props ? (
@@ -107,6 +108,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       );
     }
     case 'button': {
+      if (name === 'id_joystick_recenter') return <RecenterJoysticks compact />;
       const buttonOption: any[] = options || [1];
       return (
         <AccentButton
@@ -134,6 +136,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       );
       return (
         <AccentRange
+          aria-label={t(props.label)}
           min={bounds.min}
           max={bounds.max}
           value={getRangeValue(props.value, options[1])}
@@ -156,6 +159,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       const toggleOptions: any[] = options || [0, 1];
       return (
         <AccentSlider
+          aria-label={t(props.label)}
           isChecked={valueIsChecked(toggleOptions[1], props.value)}
           onChange={(val) =>
             props.updateValue(
@@ -180,7 +184,9 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       );
       return (
         <AccentSelect
-          /*width={250}*/
+          classNamePrefix="via-select"
+          aria-label={t(props.label)}
+          menuPlacement="auto"
           onChange={(option: any) =>
             option && props.updateValue(name, ...command, +option.value)
           }

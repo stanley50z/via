@@ -11,6 +11,7 @@ import errorsReducer from './errorsSlice';
 import {errorsListenerMiddleware} from './errorsListener';
 import firmwareReducer from './firmwareSlice';
 import definitionNameReducer from './definitionNameSlice';
+import profileBackupReducer, {watchProfileChanges} from './profileBackupSlice';
 
 export const store = configureStore({
   reducer: {
@@ -25,10 +26,13 @@ export const store = configureStore({
     errors: errorsReducer,
     firmware: firmwareReducer,
     definitionName: definitionNameReducer,
+    profileBackup: profileBackupReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().prepend(errorsListenerMiddleware.middleware),
 });
+
+watchProfileChanges(store.dispatch, store.getState);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

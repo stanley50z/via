@@ -2,7 +2,7 @@
     "name": "O2",
     "vendorId": "0x4F53",
     "productId": "0x0002",
-    "firmwareVersion": 1,
+    "firmwareVersion": 131840,
     "matrix": {
       "rows": 10,
       "cols": 6
@@ -203,6 +203,13 @@
                 "content": ["id_gaming_disable_win", 0, 19]
               },
               {
+                "label": "Sticky (Keys Mode)",
+                "type": "toggle",
+                "options": [1, 2],
+                "showIf": "{id_sticky_directions} > 0",
+                "content": ["id_sticky_directions", 0, 28]
+              },
+              {
                 "label": "Switch Mode Behavior",
                 "type": "dropdown",
                 "options": [
@@ -226,7 +233,8 @@
                 "type": "dropdown",
                 "options": [
                   ["WASD", 1],
-                  ["ESDF", 2]
+                  ["ESDF", 2],
+                  ["Custom (Keymap)", 3]
                 ],
                 "content": ["id_8way_mode", 0, 16]
               },

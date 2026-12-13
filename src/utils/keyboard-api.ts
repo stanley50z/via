@@ -148,6 +148,27 @@ export const PROTOCOL_GAMMA = 9;
 
 const cache: {[addr: string]: {hid: any}} = {};
 
+// Commands that change what the keyboard stores.
+const WRITE_COMMANDS: number[] = [
+  APICommand.DYNAMIC_KEYMAP_SET_KEYCODE,
+  APICommand.CUSTOM_MENU_SET_VALUE,
+  APICommand.EEPROM_RESET,
+  APICommand.DYNAMIC_KEYMAP_MACRO_SET_BUFFER,
+  APICommand.DYNAMIC_KEYMAP_MACRO_RESET,
+  APICommand.DYNAMIC_KEYMAP_SET_BUFFER,
+  APICommand.DYNAMIC_KEYMAP_SET_ENCODER,
+];
+type WriteListener = (kbAddr: string, command: number, bytes: number[]) => void;
+const writeListeners = new Set<WriteListener>();
+
+// Calls the listener after each acknowledged write to any keyboard, with that
+// keyboard's address, the command ID and its arguments. The automatic profile
+// backup uses it. Returns an unsubscribe function.
+export const onKeyboardWrite = (listener: WriteListener) => {
+  writeListeners.add(listener);
+  return () => void writeListeners.delete(listener);
+};
+
 const eqArr = <T>(arr1: T[], arr2: T[]) => {
   if (arr1.length !== arr2.length) {
     return false;
@@ -802,6 +823,11 @@ export class KeyboardAPI {
       'Correct Resp:',
       buffer,
     );
+    if (WRITE_COMMANDS.includes(command)) {
+      writeListeners.forEach((listener) =>
+        listener(this.kbAddr, command, bytes),
+      );
+    }
     return buffer;
   }
 }

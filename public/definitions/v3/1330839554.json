@@ -1,7 +1,7 @@
 {
   "name": "O2",
   "vendorProductId": 1330839554,
-  "firmwareVersion": 1,
+  "firmwareVersion": 131840,
   "menus": [
     {
       "label": "Joysticks",
@@ -25,6 +25,20 @@
                 "id_gaming_disable_win",
                 0,
                 19
+              ]
+            },
+            {
+              "label": "Sticky (Keys Mode)",
+              "type": "toggle",
+              "options": [
+                1,
+                2
+              ],
+              "showIf": "{id_sticky_directions} > 0",
+              "content": [
+                "id_sticky_directions",
+                0,
+                28
               ]
             },
             {
@@ -80,6 +94,10 @@
                 [
                   "ESDF",
                   2
+                ],
+                [
+                  "Custom (Keymap)",
+                  3
                 ]
               ],
               "content": [

@@ -1,9 +1,9 @@
+name: Check and deploy VIA
+
 on:
   push:
     branches:
       - main
-  repository_dispatch:
-    types: [definition_update]
   workflow_dispatch:
 jobs:
   deploy:
@@ -11,18 +11,28 @@ jobs:
     permissions:
       contents: read
       deployments: write
-    name: Deploy to Cloudflare Pages
+    name: Check VIA and deploy on request
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - name: Install
         run: bun install --frozen-lockfile
-      - name: Refresh Deps
-        run: bun run refresh-kbs
       - name: Build
         run: bun run build
+      # Nothing deploys unless the tests, including the O2 definition checks, pass.
+      - name: Test
+        run: bun run test
+      - name: Check the matching O2 release is available
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          tag=$(node -p 'const v = require("./definitions/o2/via.json").firmwareVersion; "v" + [v >> 16, (v >> 8) & 255, v & 255].join(".")')
+          curl -fsS "https://os-keyboard.com/downloads/o2/releases/$tag/release.json" -o "$RUNNER_TEMP/release.json"
+          digest=$(sha256sum definitions/o2/via.json | cut -d ' ' -f 1)
+          jq -e --arg tag "$tag" --arg digest "$digest" \
+            '.tag == $tag and .definitionSha256 == $digest' "$RUNNER_TEMP/release.json"
       - name: Deploy
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_ACCOUNT_TOKEN }}

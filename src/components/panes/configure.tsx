@@ -22,6 +22,7 @@ import * as Layouts from './configure-panes/layouts';
 import * as RotaryEncoder from './configure-panes/custom/satisfaction75';
 import {makeCustomMenus} from './configure-panes/custom/menu-generator';
 import {LayerControl} from './configure-panes/layer-control';
+import {PausedBackupNotice} from '../profile-backup-notice';
 import {Badge} from './configure-panes/badge';
 import {HostKeyboardLayoutBadge} from './configure-panes/host-keyboard-layout-badge';
 import {AccentButtonLarge} from '../inputs/accent-button';
@@ -226,6 +227,16 @@ const LoaderPane = styled(CenterPane)`
   z-index: 4;
 `;
 
+// Sits in the gap above the keyboard, between the layer control and badges.
+const BannerRow = styled.div`
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 520px));
+  z-index: 5;
+`;
+
 export const ConfigurePane = () => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const loadProgress = useAppSelector(getLoadProgress);
@@ -286,6 +297,9 @@ const ConfigureGrid = () => {
             <HostKeyboardLayoutBadge />
             <Badge />
           </BadgeRow>
+          <BannerRow>
+            <PausedBackupNotice banner />
+          </BannerRow>
         </div>
       </ConfigureFlexCell>
 

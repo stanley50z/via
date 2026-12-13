@@ -47,6 +47,7 @@ import {tryForgetDevice} from 'src/shims/node-hid';
 import {isAuthorizedDeviceConnected} from 'src/utils/type-predicates';
 import {loadFirmwareVersion, loadKeycodesVersion} from './firmwareSlice';
 import {loadDefinitionName} from './definitionNameSlice';
+import {checkProfileBackups} from './profileBackupSlice';
 import {KeycodesVersionProtocolError} from 'src/utils/keycodes-version';
 
 const selectConnectedDeviceRetry = createRetry(8, 100);
@@ -99,6 +100,7 @@ const selectConnectedDevice =
       // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
       await dispatch(loadKeymapFromDevice(connectedDevice));
       dispatch(markDeviceReady(connectedDevice.path));
+      void dispatch(checkProfileBackups(connectedDevice));
       selectConnectedDeviceRetry.clear();
     } catch (e) {
       if (e instanceof KeycodesVersionProtocolError) {

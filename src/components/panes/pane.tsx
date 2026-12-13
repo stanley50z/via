@@ -16,6 +16,11 @@ export const CenterPane = styled(Pane)`
 `;
 
 export const ConfigureBasePane = styled(Pane)`
+  /* Give the seven O2 settings rows room before the keyboard preview takes its full height. */
+  &:has([data-o2-settings]) {
+    min-height: min(362px, 54dvh);
+  }
+
   flex-direction: column;
   align-items: center;
   justify-content: space-evenly;

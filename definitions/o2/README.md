@@ -1,14 +1,8 @@
 # O2 VIA definition
 
-`via.json` is derived from the QMK firmware
-[v2.2.0 release](https://github.com/stanley50z/qmk_firmware/releases/tag/v2.2.0),
-with the controller-label changes tracked in
-[VIA issue #5](https://github.com/stanley50z/via/issues/5). It is synchronized with
-`keyboards/os_keyboard_beta/via.json` in the firmware repository, not the
-unchanged release asset.
-
-Its SHA-256 is `901c617f19bff6aefbd752a4d56d4bf1e9adf794be4dc3d4a4ee43323003809b`
-(UTF-8, LF line endings).
+The source for this bundle is `keyboards/os_keyboard_beta/via.json` in the
+[O2 firmware repository](https://github.com/stanley50z/qmk_firmware), at the
+firmware commit that VIA is released with.
 
 ## Custom keys
 
@@ -38,20 +32,28 @@ needed during builds. The application's definition-cache hash includes the
 bundled O2 asset as well as the upstream hash, so label changes reach existing
 users on reload without clearing their manually imported overrides.
 
-Copy the firmware's source definition here, preserving UTF-8/LF, then run from
-the VIA repository root:
+Firmware, VIA and the website are released together. A firmware change that
+alters the definition is copied here in the same coordinated change, and all
+three are checked locally before the firmware release is tagged and published.
+No workflow pulls definitions from published releases. From the VIA repository
+root, with the firmware checked out next to it:
 
 ```bash
-node -e 'const fs=require("fs"); const {keyboardDefinitionV3ToVIADefinitionV3}=require("@the-via/reader"); const source=JSON.parse(fs.readFileSync("definitions/o2/via.json","utf8")); fs.writeFileSync("public/definitions/v3/1330839554.json",JSON.stringify(keyboardDefinitionV3ToVIADefinitionV3(source),null,2)+"\n");'
+node scripts/sync-o2-definition.js ../qmk_firmware/keyboards/os_keyboard_beta/via.json
 bun run test
 bun run build
 ```
 
-Update provenance and the checksum here and in `tests/o2-definition.test.ts`
-when intentionally upgrading. Review menus, custom-keycode order, and layout
-before accepting changes. This asset is a V3 definition; legacy V2 definition
-handling is unchanged.
+The script copies the source byte for byte and writes the converted autoload
+asset. It refuses a definition for another keyboard. The PR build and the
+main build both run `bun run test`, which checks that the autoload asset matches
+its source. Merge the checked VIA definition first so the firmware and website
+CI jobs can compare their copies with VIA's main branch.
 
-Validation logs, failure stack traces, and browser evidence for issue #5 are
-persisted in `.codex-logs/issue-5/` (`tests.log`, `typecheck.log`, `build.log`,
-and `browser.log`). Earlier bundling logs remain in `.codex-logs/o2-definition/`.
+Once the firmware tag has published its downloads, the website's **Deploy website**
+workflow publishes the [hosted configurator](https://os-keyboard.com/config/) on AWS.
+The optional standalone Cloudflare Pages target is separate from the O2 website.
+
+Validation logs, failure stack traces, and browser evidence for the controller labels
+are in `.codex-logs/issue-5/` (`tests.log`, `typecheck.log`, `build.log`, and
+`browser.log`). Earlier bundling logs remain in `.codex-logs/o2-definition/`.

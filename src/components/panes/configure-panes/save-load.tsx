@@ -1,41 +1,35 @@
-import {FC, useState} from 'react';
+import {FC, Fragment, useState} from 'react';
 import styled from 'styled-components';
-import stringify from 'json-stringify-pretty-compact';
 import {ErrorMessage, SuccessMessage} from '../../styled';
 import {AccentUploadButton} from '../../inputs/accent-upload-button';
 import {AccentButton} from '../../inputs/accent-button';
-import {getByteForCode, getCodeForByte} from '../../../utils/key';
-import deprecatedKeycodes from '../../../utils/key-to-byte/deprecated-keycodes';
 import {title, component} from '../../icons/save';
 import {CenterPane} from '../pane';
-import {Detail, Label, ControlRow, SpanOverflowCell} from '../grid';
 import {
-  getBasicKeyToByte,
-  getSelectedDefinition,
-} from 'src/store/definitionsSlice';
-import {
-  getSelectedRawLayers,
-  saveRawKeymapToDevice,
-} from 'src/store/keymapSlice';
+  Detail,
+  Label,
+  ControlRow,
+  IndentedControlRow,
+  SpanOverflowCell,
+} from '../grid';
+import {PausedBackupNotice} from '../../profile-backup-notice';
+import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
-import {
-  getSelectedConnectedDevice,
-  getSelectedKeyboardAPI,
-} from 'src/store/devicesSlice';
-import {getExpressions, saveMacros} from 'src/store/macrosSlice';
-import {useTranslation} from 'react-i18next';
+import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
+import {getSelectedFirmwareVersion} from 'src/store/firmwareSlice';
 import {getSelectedDefinitionName} from 'src/store/definitionNameSlice';
-
-type ViaSaveFile = {
-  name: string;
-  vendorProductId: number;
-  layers: string[][];
-  macros?: string[];
-  encoders?: [string, string][][];
-};
-
-const isViaSaveFile = (obj: any): obj is ViaSaveFile =>
-  obj && obj.name && obj.layers && obj.vendorProductId;
+import {
+  captureSelectedProfile,
+  dismissPrevious,
+  getProfileBackups,
+  parseProfileText,
+  restoreBackup,
+  restoreSaveFile,
+} from 'src/store/profileBackupSlice';
+import {useTranslation} from 'react-i18next';
+import {formatFirmwareVersion, serializeSaveFile} from 'src/utils/o2-profile';
+import {isO2, type RestoreResult} from 'src/utils/profile-file';
+import {restoreMessage} from './profile-restore-message';
 
 const SaveLoadPane = styled(CenterPane)`
   height: 100%;
@@ -49,231 +43,229 @@ const Container = styled.div`
   padding: 0 12px;
 `;
 
-export const Pane: FC = () => {
-  const {t} = useTranslation();
-  const dispatch = useAppDispatch();
-  const selectedDefinition = useAppSelector(getSelectedDefinition);
-  const selectedDefinitionName = useAppSelector(getSelectedDefinitionName);
-  const selectedDevice = useAppSelector(getSelectedConnectedDevice);
-  const api = useAppSelector(getSelectedKeyboardAPI);
-  const rawLayers = useAppSelector(getSelectedRawLayers);
-  const macros = useAppSelector((state) => state.macros);
-  const expressions = useAppSelector(getExpressions);
-  const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
+const SectionTitle = styled.div`
+  width: 100%;
+  max-width: 960px;
+  margin-top: 24px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color_label);
+  opacity: 0.7;
+`;
 
-  // TODO: improve typing so we can remove this
-  if (!selectedDefinition || !selectedDevice || !api) {
+const Note = styled.div`
+  width: 100%;
+  max-width: 960px;
+  margin: 6px 0;
+  font-size: 15px;
+  color: var(--color_label);
+  opacity: 0.8;
+`;
+
+const SubLabel = styled.div`
+  font-size: 14px;
+  line-height: 20px;
+  margin-bottom: 8px;
+  opacity: 0.75;
+`;
+
+const Buttons = styled(Detail)`
+  gap: 8px;
+`;
+
+type Status = {kind: 'busy'} | {kind: 'success' | 'error'; text: string} | null;
+
+// Save + Load. For an O2, files include the joystick and lighting settings,
+// and the pane lists the automatic backups kept for each firmware version.
+export const Pane: FC = () => {
+  const {t, i18n} = useTranslation();
+  const dispatch = useAppDispatch();
+  const definition = useAppSelector(getSelectedDefinition);
+  const device = useAppSelector(getSelectedConnectedDevice);
+  const firmwareVersion = useAppSelector(getSelectedFirmwareVersion);
+  const backups = useAppSelector(getProfileBackups);
+  const definitionName = useAppSelector(getSelectedDefinitionName);
+  const [status, setStatus] = useState<Status>(null);
+
+  if (!definition || !device) {
     return null;
   }
+  const o2 = isO2(device.vendorProductId);
+  const busy = status?.kind === 'busy';
 
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  const getEncoderValues = async () => {
-    const {layouts} = selectedDefinition;
-    const {keys, optionKeys} = layouts;
-    const encoders = [
-      ...keys,
-      ...Object.values(optionKeys)
-        .flatMap((a) => Object.values(a))
-        .flat(),
-    ]
-      .filter((a) => 'ei' in a)
-      .map((a) => a.ei as number);
-    if (encoders.length > 0) {
-      const maxEncoder = Math.max(...encoders) + 1;
-      const numberOfLayers = rawLayers.length;
-      const encoderValues = await Promise.all(
-        Array(maxEncoder)
-          .fill(0)
-          .map((_, i) =>
-            Promise.all(
-              Array(numberOfLayers)
-                .fill(0)
-                .map((_, j) =>
-                  Promise.all([
-                    api.getEncoderValue(j, i, false),
-                    api.getEncoderValue(j, i, true),
-                  ]).then(
-                    (a) =>
-                      a.map(
-                        (keyByte) =>
-                          getCodeForByte(keyByte, basicKeyToByte, byteToKey) ||
-                          '',
-                      ) as [string, string],
-                  ),
-                ),
-            ),
-          ),
-      );
-      return encoderValues;
+  const showResult = (result: RestoreResult | string | null) => {
+    if (!result) {
+      setStatus({kind: 'error', text: t('Could not load file: invalid data.')});
+    } else if (typeof result === 'string') {
+      setStatus({kind: 'error', text: t(result)});
     } else {
-      return [];
+      const message = restoreMessage(result, (definition as any).menus, t);
+      setStatus({kind: message.ok ? 'success' : 'error', text: message.text});
     }
   };
 
-  const saveLayout = async () => {
-    const {vendorProductId} = selectedDefinition;
-    const name = selectedDefinitionName;
-    const suggestedName =
-      name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase() + '.layout.json';
+  const run = async (work: () => Promise<void>) => {
+    setStatus({kind: 'busy'});
     try {
-      const handle = await window.showSaveFilePicker({
-        suggestedName,
+      await work();
+    } catch (error) {
+      console.error('Save + Load failed:', error);
+      setStatus({
+        kind: 'error',
+        text: t('The keyboard stopped responding. Reconnect it and try again.'),
       });
-      const encoderValues = await getEncoderValues();
-      const saveFile: ViaSaveFile = {
-        name,
-        vendorProductId,
-        macros: [...expressions],
-        layers: rawLayers.map(
-          (layer: {keymap: number[]}) =>
-            layer.keymap.map(
-              (keyByte: number) =>
-                getCodeForByte(keyByte, basicKeyToByte, byteToKey) || '',
-            ), // TODO: should empty string be empty keycode instead?
-        ),
-        encoders: encoderValues,
-      };
-
-      const content = stringify(saveFile);
-      const blob = new Blob([content], {type: 'application/json'});
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-    } catch (err) {
-      console.log('User cancelled save file request');
     }
-
-    /*
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = defaultFilename;
-
-    link.click();
-    URL.revokeObjectURL(url);
-*/
   };
 
-  const loadLayout = ([file]: Blob[]) => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    const reader = new FileReader();
-
-    reader.onabort = () => setErrorMessage(t('File reading was cancelled.'));
-    reader.onerror = () => setErrorMessage(t('Failed to read file.'));
-
-    reader.onload = async () => {
-      const saveFile = JSON.parse((reader as any).result.toString());
-      if (!isViaSaveFile(saveFile)) {
-        setErrorMessage(t('Could not load file: invalid data.'));
-        return;
-      }
-
-      if (saveFile.vendorProductId !== selectedDefinition.vendorProductId) {
-        setErrorMessage(
-          t(
-            'Could not import layout. This file was created for a different keyboard: {{name}}',
-            {name: saveFile.name},
-          ),
-        );
-        return;
-      }
-
-      if (
-        saveFile.layers.findIndex(
-          (layer, idx) => layer.length !== rawLayers[idx].keymap.length,
-        ) > -1
-      ) {
-        setErrorMessage(
-          t(
-            'Could not import layout: incorrect number of keys in one or more layers.',
-          ),
-        );
-        return;
-      }
-
-      if (macros.isFeatureSupported && saveFile.macros) {
-        if (saveFile.macros.length !== expressions.length) {
-          setErrorMessage(
-            t('Could not import layout: incorrect number of macros.'),
-          );
-          return;
-        }
-
-        dispatch(saveMacros(selectedDevice, saveFile.macros));
-      }
-
-      const keymap: number[][] = saveFile.layers.map((layer) =>
-        layer.map((key) =>
-          getByteForCode(`${deprecatedKeycodes[key] ?? key}`, basicKeyToByte),
-        ),
+  const saveFile = async () => {
+    let handle: FileSystemFileHandle;
+    try {
+      handle = await window.showSaveFilePicker({
+        suggestedName:
+          definitionName.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase() +
+          '.layout.json',
+      });
+    } catch {
+      return; // The user cancelled the file picker.
+    }
+    await run(async () => {
+      const file = await dispatch(captureSelectedProfile());
+      if (!file) throw new Error('No keyboard selected');
+      const writable = await handle.createWritable();
+      await writable.write(
+        new Blob([serializeSaveFile(file)], {type: 'application/json'}),
       );
-
-      // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
-      await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
-
-      if (saveFile.encoders) {
-        await Promise.all(
-          saveFile.encoders.map((encoder, id) =>
-            Promise.all(
-              encoder.map((layer, layerId) =>
-                Promise.all([
-                  api.setEncoderValue(
-                    layerId,
-                    id,
-                    false,
-                    getByteForCode(
-                      `${deprecatedKeycodes[layer[0]] ?? layer[0]}`,
-                      basicKeyToByte,
-                    ),
-                  ),
-                  api.setEncoderValue(
-                    layerId,
-                    id,
-                    true,
-                    getByteForCode(
-                      `${deprecatedKeycodes[layer[1]] ?? layer[1]}`,
-                      basicKeyToByte,
-                    ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        );
-      }
-
-      setSuccessMessage(t('Successfully updated layout!'));
-    };
-
-    reader.readAsBinaryString(file);
+      await writable.close();
+      setStatus({kind: 'success', text: t('Saved!')});
+    });
   };
+
+  const loadFile = ([file]: File[]) =>
+    run(async () => {
+      const parsed = dispatch(parseProfileText(await file.text()));
+      if (!parsed || 'error' in parsed) {
+        if (parsed?.reason) console.error('Rejected file:', parsed.reason);
+        setStatus({
+          kind: 'error',
+          text: parsed
+            ? t(parsed.error.key, parsed.error.values)
+            : t('Could not load file: invalid data.'),
+        });
+        return;
+      }
+      showResult(await dispatch(restoreSaveFile(parsed.file)));
+    });
+
+  const restore = (version: number, copy?: 'previous') =>
+    run(async () => showResult(await dispatch(restoreBackup(version, copy))));
+
+  const formatTime = (time: number) =>
+    new Date(time).toLocaleString(i18n.language, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
 
   return (
     <SpanOverflowCell>
       <SaveLoadPane>
         <Container>
+          {o2 && <SectionTitle>{t('Profile File')}</SectionTitle>}
           <ControlRow>
-            <Label>{t('Save Current Layout')}</Label>
+            <Label>{t(o2 ? 'Save to File' : 'Save Current Layout')}</Label>
             <Detail>
-              <AccentButton onClick={saveLayout}>{t('Save')}</AccentButton>
+              <AccentButton disabled={busy} onClick={saveFile}>
+                {t('Save')}
+              </AccentButton>
             </Detail>
           </ControlRow>
           <ControlRow>
-            <Label>{t('Load Saved Layout')}</Label>
+            <Label>{t(o2 ? 'Load from File' : 'Load Saved Layout')}</Label>
             <Detail>
-              <AccentUploadButton onLoad={loadLayout}>
+              <AccentUploadButton onLoad={loadFile}>
                 {t('Load')}
               </AccentUploadButton>
             </Detail>
           </ControlRow>
-          {errorMessage ? <ErrorMessage>{errorMessage}</ErrorMessage> : null}
-          {successMessage ? (
-            <SuccessMessage>{successMessage}</SuccessMessage>
-          ) : null}
+          {o2 && (
+            <>
+              <SectionTitle>{t('Automatic Backup')}</SectionTitle>
+              <Note>
+                {t(
+                  'This browser keeps the last settings for each firmware version and updates them after each change.',
+                )}
+              </Note>
+              {backups.length === 0 && (
+                <Note>
+                  {t('No backup yet. One is saved after your next change.')}
+                </Note>
+              )}
+              <PausedBackupNotice />
+              {backups.map(({version, savedAt, previousAt}) => (
+                <Fragment key={version}>
+                  <ControlRow>
+                    <Label>
+                      {t(
+                        version === firmwareVersion
+                          ? 'Firmware version {{version}} (this keyboard)'
+                          : 'Firmware version {{version}}',
+                        {version: formatFirmwareVersion(version)},
+                      )}
+                      <SubLabel>
+                        {t('Updated {{time}}', {time: formatTime(savedAt)})}
+                      </SubLabel>
+                    </Label>
+                    <Buttons>
+                      <AccentButton
+                        disabled={busy}
+                        onClick={() => restore(version)}
+                      >
+                        {t('Restore')}
+                      </AccentButton>
+                    </Buttons>
+                  </ControlRow>
+                  {previousAt !== undefined && (
+                    <IndentedControlRow>
+                      <Label>
+                        {t('Previous copy')}
+                        <SubLabel>
+                          {t(
+                            'Saved {{time}}, before the changes in a later session replaced it',
+                            {time: formatTime(previousAt)},
+                          )}
+                        </SubLabel>
+                      </Label>
+                      <Buttons>
+                        <AccentButton
+                          disabled={busy}
+                          onClick={() => restore(version, 'previous')}
+                        >
+                          {t('Restore')}
+                        </AccentButton>
+                        <AccentButton
+                          disabled={busy}
+                          onClick={() => dispatch(dismissPrevious(version))}
+                        >
+                          {t('Dismiss')}
+                        </AccentButton>
+                      </Buttons>
+                    </IndentedControlRow>
+                  )}
+                </Fragment>
+              ))}
+            </>
+          )}
+          {status?.kind === 'busy' && (
+            <SuccessMessage>
+              {t('Writing and checking the keyboard...')}
+            </SuccessMessage>
+          )}
+          {status?.kind === 'error' && (
+            <ErrorMessage>{status.text}</ErrorMessage>
+          )}
+          {status?.kind === 'success' && (
+            <SuccessMessage>{status.text}</SuccessMessage>
+          )}
         </Container>
       </SaveLoadPane>
     </SpanOverflowCell>
