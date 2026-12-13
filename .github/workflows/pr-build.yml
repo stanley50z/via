@@ -1,9 +1,13 @@
 name: PR Build
 
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [main, fiber]
+
+permissions:
+  contents: read
 
 jobs:
   build:
