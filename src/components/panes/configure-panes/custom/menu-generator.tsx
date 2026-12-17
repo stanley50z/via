@@ -17,6 +17,8 @@ import {CenterPane} from '../../pane';
 import {title, component} from '../../../icons/lightbulb';
 import {VIACustomItem} from './custom-control';
 import {O2JoystickSettings} from './o2-joystick-settings';
+import {O2LayerColors} from './o2-layer-colors';
+import {getSelectedDevicePath} from 'src/store/devicesSlice';
 import {O2_VENDOR_PRODUCT_ID} from 'src/utils/o2-profile';
 import {evalExpr} from '@the-via/pelpi';
 import type {
@@ -212,6 +214,13 @@ export const Pane: React.FC<Props> = (props: any) => {
     menus[0] || {label: '', Menu: () => <div />},
   );
   const SelectedMenu = selectedCategory.Menu;
+  const devicePath = useAppSelector(getSelectedDevicePath);
+  const [editingColors, setEditingColors] = useState(false);
+  const hasLayerColors =
+    selectedDefinition?.vendorProductId === O2_VENDOR_PRODUCT_ID &&
+    props.viaMenu.label === 'Lighting' &&
+    menus.some((menu) => menu.label === 'Underglow');
+  const showColors = hasLayerColors && editingColors;
 
   if (!selectedDefinition || !selectedCustomMenuData) {
     return null;
@@ -244,8 +253,13 @@ export const Pane: React.FC<Props> = (props: any) => {
         <MenuContainer>
           {menus.map((menu) => (
             <SubmenuRow
-              $selected={selectedCategory.label === menu.label}
-              onClick={() => !menu.isHidden && setSelectedCategory(menu)}
+              $selected={!showColors && selectedCategory.label === menu.label}
+              onClick={() => {
+                if (!menu.isHidden) {
+                  setEditingColors(false);
+                  setSelectedCategory(menu);
+                }
+              }}
               key={menu.label}
               style={{
                 opacity: menu.isHidden ? 0.5 : 1,
@@ -255,11 +269,25 @@ export const Pane: React.FC<Props> = (props: any) => {
               {t(menu.label)}
             </SubmenuRow>
           ))}
+          {hasLayerColors && (
+            <SubmenuRow
+              as="button"
+              style={{border: 0}}
+              $selected={showColors}
+              onClick={() => setEditingColors(true)}
+            >
+              {t('Layer colors')}
+            </SubmenuRow>
+          )}
         </MenuContainer>
       </SubmenuOverflowCell>
       <OverflowCell>
         <CustomPane>
-          <Container>{SelectedMenu(childProps)}</Container>
+          <Container>
+            {showColors ? (
+              <O2LayerColors key={devicePath} onUnderglow={() => setEditingColors(false)} />
+            ) : SelectedMenu(childProps)}
+          </Container>
         </CustomPane>
       </OverflowCell>
     </>

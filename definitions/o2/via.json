@@ -2,7 +2,7 @@
     "name": "O2",
     "vendorId": "0x4F53",
     "productId": "0x0002",
-    "firmwareVersion": 131840,
+    "firmwareVersion": 132096,
     "matrix": {
       "rows": 10,
       "cols": 6
@@ -208,6 +208,13 @@
                 "options": [1, 2],
                 "showIf": "{id_sticky_directions} > 0",
                 "content": ["id_sticky_directions", 0, 28]
+              },
+              {
+                "label": "Sticky Swipe",
+                "type": "toggle",
+                "options": [1, 2],
+                "showIf": "{id_sticky_swipe} > 0",
+                "content": ["id_sticky_swipe", 0, 29]
               },
               {
                 "label": "Switch Mode Behavior",

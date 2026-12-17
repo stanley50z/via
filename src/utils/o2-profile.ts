@@ -1,5 +1,6 @@
 import stringify from 'json-stringify-pretty-compact';
 import type {KeyboardAPI} from './keyboard-api';
+import {LAYER_COLORS_ID, LAYER_COLORS_SIZE} from './o2-layer-colors';
 
 // The o2Profile file contract shared with the website's embedded VIA
 // (website/packages/via). Both apps must write byte-identical files, so change
@@ -14,6 +15,7 @@ const LEFT_MODE_ID = 1;
 const RIGHT_MODE_ID = 2;
 const SWITCH_MODE_BEHAVIOR_ID = 26;
 const STICKY_DIRECTIONS_ID = 28;
+const STICKY_SWIPE_ID = 29;
 const RGBLIGHT_BRIGHTNESS_ID = 1;
 const RGBLIGHT_EFFECT_ID = 2;
 const RGBLIGHT_SPEED_ID = 3;
@@ -64,12 +66,14 @@ const JOYSTICK_FIELDS: Field[] = [
     single,
   ),
   single(STICKY_DIRECTIONS_ID),
+  single(STICKY_SWIPE_ID),
   {channel: JOYSTICK_CHANNEL, id: 30, length: 16},
   {channel: JOYSTICK_CHANNEL, id: 31, length: 16},
 ];
 
 // VIA's built-in qmk_rgblight menu values.
 const LIGHTING_FIELDS: Field[] = [
+  {channel: JOYSTICK_CHANNEL, id: LAYER_COLORS_ID, length: LAYER_COLORS_SIZE},
   {channel: RGBLIGHT_CHANNEL, id: RGBLIGHT_BRIGHTNESS_ID, length: 1},
   {channel: RGBLIGHT_CHANNEL, id: RGBLIGHT_EFFECT_ID, length: 1},
   {channel: RGBLIGHT_CHANNEL, id: RGBLIGHT_SPEED_ID, length: 1},
@@ -152,7 +156,10 @@ export const readO2Profile = async (
   }
   // Older firmware returns zero for unknown IDs. Omit unsupported settings from backups.
   const supported = values.filter(
-    (v) => v.channel !== JOYSTICK_CHANNEL || v.id !== STICKY_DIRECTIONS_ID || v.data[0] !== 0,
+    (v) =>
+      v.channel !== JOYSTICK_CHANNEL ||
+      ![STICKY_DIRECTIONS_ID, STICKY_SWIPE_ID, LAYER_COLORS_ID].includes(v.id) ||
+      v.data[0] !== 0,
   );
   return {version: O2_PROFILE_VERSION, values: supported};
 };
@@ -213,8 +220,8 @@ const sortByFields = (values: O2ProfileValue[], fields: Field[]) =>
 
 // Returns the HID set commands for a restore, in the order the firmware needs.
 // Switch Mode Behavior goes first because choosing Hold forces Keys Mode.
-// Lighting is written under Static Light because the firmware ignores color
-// and brightness while lighting is off, and some effects ignore hue or val.
+// Restore under Static Light because All Off ignores color and older firmware
+// also ignores brightness. Some animations ignore hue or brightness.
 export const getO2RestoreCommands = (profile: O2Profile): number[][] => {
   const fields = getO2ProfileFields(true);
   const sorted = sortByFields(profile.values, fields);

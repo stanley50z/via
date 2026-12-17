@@ -285,13 +285,15 @@ const ConfigureGrid = () => {
         style={{
           pointerEvents: 'none',
           position: 'absolute',
-          top: 50,
+          top: 'var(--o2-preview-top, 50px)',
+          height: 'var(--o2-preview-height, 500px)',
           left: 0,
           right: 0,
         }}
       >
         <div style={{pointerEvents: 'all'}}>
           <LayerControl />
+          <div id="o2-layer-preview" />
 
           <BadgeRow>
             <HostKeyboardLayoutBadge />

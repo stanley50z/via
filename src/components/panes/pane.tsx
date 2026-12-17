@@ -16,6 +16,18 @@ export const CenterPane = styled(Pane)`
 `;
 
 export const ConfigureBasePane = styled(Pane)`
+  /* The indicator picker replaces the normal canvas, which may be hidden in 2D. */
+  &:has([data-o2-preview]) {
+    --o2-preview-height: min(500px, 53dvh);
+    --o2-preview-top: 0px;
+    position: absolute;
+    inset: 50px 0 0;
+    height: auto;
+    padding-top: var(--o2-preview-height);
+    box-sizing: border-box;
+    background: var(--bg_gradient);
+  }
+
   /* Give the seven O2 settings rows room before the keyboard preview takes its full height. */
   &:has([data-o2-settings]) {
     min-height: min(362px, 54dvh);

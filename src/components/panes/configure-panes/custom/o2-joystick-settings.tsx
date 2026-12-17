@@ -30,6 +30,15 @@ const Heading = styled.h3`
   }
 `;
 
+const SwipeHint = styled.p`
+  margin: 0;
+  padding: 0 0 7px;
+  border-bottom: 1px solid var(--border_color_cell);
+  color: var(--color_label-highlighted);
+  font-size: 13px;
+  line-height: 1.4;
+`;
+
 const Section = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -57,6 +66,10 @@ const Section = styled.div`
   ${Detail} {
     min-width: 0;
     justify-content: flex-end;
+  }
+
+  [data-setting='id_sticky_swipe'] {
+    border-bottom: 0;
   }
 
   [data-setting='id_joystick_recenter'] ${Detail} {
@@ -132,6 +145,7 @@ export function O2JoystickSettings({controls}: {controls: Control[]}) {
   }
 
   const mode = controls.some((item) => item.props.content[0] === 'id_joystick_Lmode');
+  const [stickySwipe] = mode ? take('id_sticky_swipe') : [];
   return (
     <Settings data-o2-settings>
       {mode ? (
@@ -148,8 +162,14 @@ export function O2JoystickSettings({controls}: {controls: Control[]}) {
             </section>
             <section aria-label={t('Keys Mode')}>
               <Heading>{t('Keys Mode')}</Heading>
+              {take('id_sticky_directions')}
+              {stickySwipe}
+              {stickySwipe && (
+                <SwipeHint>
+                  {t('Click while tilted to hold a key. Swipe without clicking and recenter, or press and release a physical key to clear the hold.')}
+                </SwipeHint>
+              )}
               {take(
-                'id_sticky_directions',
                 'id_joystick_key_threshold',
                 'id_joystick_align_center',
                 'id_modeswitch_behavior',

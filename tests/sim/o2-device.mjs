@@ -6,8 +6,8 @@
 // quantum/via.c and rgblight.c, including what each command persists:
 // - Channel 0 sets persist immediately. In Hold, both modes persist as Keys.
 // - Channel 2 (rgblight) sets are noeeprom until a channel 2 save.
-// - Hue, sat and val change only while lighting is on; Breathing ignores
-//   val and Rainbow Mood/Swirl ignore hue.
+// - With All Off, only keyboards with layer colors accept brightness changes.
+//   Breathing ignores brightness and Rainbow Mood/Swirl ignore hue.
 // `reconnect()` reloads runtime state from the simulated EEPROM, and
 // `reflash()` restores factory EEPROM, like a new build date or a reset.
 // The factory keymap is a fixed test pattern, not the real O2 keymap.
@@ -62,7 +62,9 @@ const RAINBOW_SWIRL = [9, 14];
 const inRange = (mode, [min, max]) => mode >= min && mode <= max;
 
 export class SimulatedO2 {
-  constructor(eeprom = factoryEeprom(), firmwareVersion = 1) {
+  constructor(eeprom = factoryEeprom(), firmwareVersion = 1, supportsStickySwipe = false, supportsLayerColors = false) {
+    this.supportsLayerColors = supportsLayerColors;
+    this.supportsStickySwipe = supportsStickySwipe;
     // Releases before 2.3.0 report VIA_FIRMWARE_VERSION 1.
     this.firmwareVersion = firmwareVersion;
     this.eeprom = clone(eeprom);
@@ -238,6 +240,7 @@ export class SimulatedO2 {
       26: user.swmHold,
       27: user.autoMouse,
       28: this.firmwareVersion >= 0x00020300 ? user.stickyDirections : 0,
+      29: this.supportsStickySwipe ? (kb.stickySwipe ?? 1) : 0,
     };
     if (id === 5 || id === 6) {
       const keycode = user.keys[id - 5][v[0]];
@@ -248,6 +251,9 @@ export class SimulatedO2 {
       user.curves[id - 30].forEach((byte, i) => (data[3 + i] = byte));
     } else if (id === 32) {
       data.fill(0, 3, 7);
+    } else if (id === 33 && this.supportsLayerColors) {
+      const palette = kb.layerColors ?? [2,255,255,255,255,255,255,0,0,170,255,85,255,21,255,191,255,43,255,213,255,106,255,0,0,128,255,0,255];
+      data.splice(3, palette.length, ...palette);
     } else {
       data[3] = scalar[id] ?? 0;
     }
@@ -316,6 +322,18 @@ export class SimulatedO2 {
         if (this.firmwareVersion < 0x00020300) return;
         user.stickyDirections = v[0];
         break;
+      case 29:
+        if (!this.supportsStickySwipe) return;
+        if (v[0] !== 1 && v[0] !== 2) return void (data[0] = 0xff);
+        setKb('stickySwipe');
+        break;
+      case 33:
+        if (!this.supportsLayerColors) return;
+        if (v[0] !== 1 && v[0] !== 2) return void (data[0] = 0xff);
+        kb.layerColors = v.slice(0, 29);
+        kbChanged = true;
+        userChanged = false;
+        break;
       case 30:
       case 31:
         user.curves[id - 30] = v.slice(0, 16);
@@ -348,7 +366,10 @@ export class SimulatedO2 {
       Object.assign(rgb, {hue, sat, val});
     };
     switch (data[2]) {
-      case 1: sethsv(rgb.hue, rgb.sat, v[0]); break;
+      case 1:
+        if (!rgb.enable && this.supportsLayerColors) rgb.val = v[0];
+        else sethsv(rgb.hue, rgb.sat, v[0]);
+        break;
       case 2:
         if (v[0] === 0) rgb.enable = 0;
         else Object.assign(rgb, {enable: 1, mode: v[0]});

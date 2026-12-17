@@ -113,6 +113,44 @@ test('sticky directions survive a profile restore independently of Gaming Mode',
   assert.equal((await target.api.getCustomMenuValue([0, 28]))[1], 2);
 });
 
+test('Sticky Swipe survives profile restore independently of Sticky and is absent on older boards', async () => {
+  const older = new SimulatedO2(undefined, 0x00020300);
+  const oldFile = await captureProfile(simulatedTarget(older));
+  assert.equal(oldFile.o2Profile!.values.some((v) => v.id === 29), false);
+  const board = new SimulatedO2(undefined, 0x00020300, true);
+  const target = simulatedTarget(board);
+  await target.api.setCustomMenuValue(0, 29, 2);
+  const file = await captureProfile(target);
+  assert.deepEqual(file.o2Profile!.values.find((v) => v.id === 29), {
+    channel: 0, id: 29, data: [2],
+  });
+  board.reflash();
+  assert.equal((await target.api.getCustomMenuValue([0, 29]))[1], 1);
+  assert.deepEqual((await restoreProfile(target, file)).mismatches, []);
+  board.reconnect();
+  assert.equal((await target.api.getCustomMenuValue([0, 29]))[1], 2);
+  assert.equal((await target.api.getCustomMenuValue([0, 28]))[1], 1);
+  await restoreProfile(target, oldFile);
+  assert.equal((await target.api.getCustomMenuValue([0, 29]))[1], 2);
+});
+
+test('layer colors and a two-half key mask survive profile restore and reconnect', async () => {
+  const board = new SimulatedO2(undefined, 0x00020300, true, true);
+  const target = simulatedTarget(board);
+  const config = (await target.api.getCustomMenuValue([0, 33])).slice(1);
+  assert.equal(config.length, 29);
+  config.splice(1, 6, 1, 0, 0, 0, 0, 128);
+  config[7] = 2;
+  config[9] = 85;
+  await target.api.setCustomMenuValue(0, 33, ...config);
+  const file = await captureProfile(target);
+  assert.deepEqual(file.o2Profile!.values.find((v) => v.id === 33)?.data, config);
+  board.reflash();
+  assert.deepEqual((await restoreProfile(target, file)).mismatches, []);
+  board.reconnect();
+  assert.deepEqual(Array.from(await target.api.getCustomMenuValue([0, 33])).slice(1), config);
+});
+
 test('a new firmware version offers the last backup from another version', async () => {
   const storage = memoryStorage();
   const device = await customizedDevice();

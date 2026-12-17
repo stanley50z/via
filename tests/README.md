@@ -73,6 +73,12 @@ embedded copy has its own version of this test; change both together.
 
 ## O2 profile backup and restore
 
+The layer editor and profile backups share a 29-byte payload on channel 0, ID 33.
+Byte 0 is 1 for off or 2 for on. Bytes 1–6 select keys in row order, left half
+first. Bytes 7–8 select which layers inherit underglow. Bytes 9–28 are the ten
+hue and saturation pairs. A zero first byte identifies older firmware. Those
+boards allow previews only and omit this field from backups.
+
 `o2-profile.test.ts` runs Save + Load and the automatic backups against
 `sim/o2-device.mjs`, a simulated O2 that answers VIA's raw-HID reports with the
 firmware's save rules (Hold saves Keys Mode, lighting changes apply only while

@@ -1,7 +1,7 @@
 {
   "name": "O2",
   "vendorProductId": 1330839554,
-  "firmwareVersion": 131840,
+  "firmwareVersion": 132096,
   "menus": [
     {
       "label": "Joysticks",
@@ -39,6 +39,20 @@
                 "id_sticky_directions",
                 0,
                 28
+              ]
+            },
+            {
+              "label": "Sticky Swipe",
+              "type": "toggle",
+              "options": [
+                1,
+                2
+              ],
+              "showIf": "{id_sticky_swipe} > 0",
+              "content": [
+                "id_sticky_swipe",
+                0,
+                29
               ]
             },
             {
