@@ -14,16 +14,16 @@ import {getSelectedKeyboardAPI} from 'src/store/devicesSlice';
 import {SpeedCurveEditor} from './speed-curve-editor';
 import {RecenterJoysticks} from './recenter-joysticks';
 import type {KeyboardAPI} from 'src/utils/keyboard-api';
-import {createMouseResponse} from 'src/utils/joystick-mouse';
+import {createMouseResponse, readMouseRadius} from 'src/utils/joystick-mouse';
 import type {JoystickSide} from 'src/utils/joystick-mouse';
 
 // Custom menu channel and value IDs (from keyboard definition)
 const JOYSTICK_CHANNEL = 0;
-const RAW_AXES_ID = 32; // 4 bytes: signed percentages [Lx, Ly, Rx, Ry]
+const RAW_AXES_ID = 32; // Signed [Lx, Ly, Rx, Ry], then optional tagged radii.
 const LEFT_SENS_ID = 17;
 const RIGHT_SENS_ID = 18;
 
-type JoystickPosition = {x: number; y: number};
+type JoystickPosition = {x: number; y: number; radius: number | null};
 
 const JoystickPane = styled(Pane)`
   display: flex;
@@ -146,7 +146,8 @@ const IndicatorNote = styled.div`
 const CIRCLE_RADIUS = 120;
 const DOT_RADIUS = 10;
 
-// Shades the Cartesian product of the axes' no-movement bands, not a radial dead zone.
+// Use the radius measured before the firmware truncates X and Y for display.
+// With older firmware the four axis bytes still describe independent cutoffs.
 const JoystickCircle: FC<{
   position: JoystickPosition;
   label: string;
@@ -154,14 +155,17 @@ const JoystickCircle: FC<{
   sensitivity: number;
 }> = ({position, label, curve, sensitivity}) => {
   const {t} = useTranslation();
+  const radial = position.radius !== null;
   const response = useMemo(
-    () => curve && createMouseResponse(curve, sensitivity),
-    [curve, sensitivity],
+    () => curve && createMouseResponse(curve, sensitivity, radial),
+    [curve, sensitivity, radial],
   );
   const moving =
     response &&
-    (response.axisOutput(Math.round(position.x * 100)) !== 0 ||
-      response.axisOutput(Math.round(position.y * 100)) !== 0);
+    (position.radius !== null
+      ? response.axisOutput(position.radius) !== 0
+      : response.axisOutput(Math.round(position.x * 100)) !== 0 ||
+        response.axisOutput(Math.round(position.y * 100)) !== 0);
   const size = CIRCLE_RADIUS * 2 + 40;
   const center = size / 2;
 
@@ -209,7 +213,31 @@ const JoystickCircle: FC<{
           opacity={0.2}
         />
         <g aria-label={t('No-movement region')}>
-          {response?.noMovementRanges.flatMap((x) =>
+          {radial && response && (
+            <>
+              {response.noMovementRanges.map(({min, max}) => (
+                <circle
+                  key={min}
+                  cx={center}
+                  cy={center}
+                  r={((min + max) * CIRCLE_RADIUS) / 200}
+                  fill="none"
+                  stroke="var(--color_accent)"
+                  strokeWidth={((max - min) * CIRCLE_RADIUS) / 100}
+                  strokeOpacity={0.14}
+                />
+              ))}
+              <circle
+                cx={center}
+                cy={center}
+                r={CIRCLE_RADIUS * 0.1}
+                fill="none"
+                stroke="var(--color_accent)"
+                strokeDasharray="4 4"
+              />
+            </>
+          )}
+          {!radial && response?.noMovementRanges.flatMap((x) =>
             response.noMovementRanges.map((y) => (
               <rect
                 key={`${x.min},${y.min}`}
@@ -262,7 +290,11 @@ const JoystickCircle: FC<{
           <>
             <div>{t(moving ? 'Pointer movement' : 'No pointer movement')}</div>
             <div>
-              {t('Shaded area: no pointer movement with saved settings.')}
+              {t(
+                radial
+                  ? 'The dashed ring marks the 10% dead zone. Shading shows where saved settings stop movement.'
+                  : 'Shaded area: no pointer movement with saved settings.',
+              )}
             </div>
           </>
         ) : (
@@ -288,8 +320,12 @@ export const Joystick: FC = () => {
 
 export const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
   const {t} = useTranslation();
-  const [leftPos, setLeftPos] = useState<JoystickPosition>({x: 0, y: 0});
-  const [rightPos, setRightPos] = useState<JoystickPosition>({x: 0, y: 0});
+  const [leftPos, setLeftPos] = useState<JoystickPosition>({
+    x: 0, y: 0, radius: null,
+  });
+  const [rightPos, setRightPos] = useState<JoystickPosition>({
+    x: 0, y: 0, radius: null,
+  });
   const [connected, setConnected] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [leftSens, setLeftSens] = useState(128);
@@ -384,8 +420,16 @@ export const JoystickControls: FC<{api: KeyboardAPI | null}> = ({api}) => {
             throw new Error('Invalid joystick input response');
           }
           if (!active) return;
-          setLeftPos({x: axes[0] / 100, y: axes[1] / 100});
-          setRightPos({x: axes[2] / 100, y: axes[3] / 100});
+          setLeftPos({
+            x: axes[0] / 100,
+            y: axes[1] / 100,
+            radius: readMouseRadius(res[5]),
+          });
+          setRightPos({
+            x: axes[2] / 100,
+            y: axes[3] / 100,
+            radius: readMouseRadius(res[6]),
+          });
           setAxesAvailable(true);
           setAxesError('');
         } catch {

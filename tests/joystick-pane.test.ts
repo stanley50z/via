@@ -143,12 +143,16 @@ const openPane = async () => {
   const sim = simulatedApi(device);
   const sent: number[][] = [];
   const answers: number[][] = [];
+  let axes: number[] | undefined;
   let rejects = (_bytes: number[]) => false;
   const command = async (bytes: number[]) => {
     if (rejects(bytes)) throw new Error('HID write failed');
     sent.push(bytes);
     const reply = await sim.command(bytes);
     answers.push(bytes);
+    if (bytes[0] === 0x08 && bytes[2] === 32 && axes) {
+      return [...reply.slice(0, 3), ...axes];
+    }
     return reply;
   };
   const api = {
@@ -226,11 +230,38 @@ const openPane = async () => {
     close,
     rebootedModes,
     container,
+    setAxes: (values: number[]) => {
+      axes = values;
+    },
     reject: (match: (bytes: number[]) => boolean) => {
       rejects = match;
     },
   };
 };
+
+// The same displayed X/Y percentages can straddle the true 10% radial boundary.
+test('the monitor follows calibrated radii, saved curves and older axis-only replies', async () => {
+  const pane = await openPane();
+  try {
+    const moving = () => findAll(pane.container, (n) =>
+      n.type === 'div' && textOf(n) === 'Pointer movement',
+    ).length;
+    pane.setAxes([7, 7, 7, 7, 0x80 | 10, 0x80 | 9]);
+    await waitFor(() => moving() === 1, 'the left stick to cross the ring');
+    assert.equal(findAll(pane.container, (n) =>
+      n.type === 'circle' && n.props.strokeDasharray === '4 4',
+    ).length, 2);
+    pane.click('Exponential');
+    assert.equal(moving(), 1);
+    pane.click('Save Left Curve');
+    await waitFor(() => pane.text().includes('Saved!') && moving() === 0, 'saved curve');
+    pane.setAxes([7, 7, 7, 7, 0, 0]);
+    await waitFor(() => !pane.text().includes('10% dead zone'), 'legacy monitor');
+    assert.equal(moving(), 0);
+  } finally {
+    pane.close();
+  }
+});
 
 test('opening the pane leaves the saved modes for a reload or unplug', async () => {
   const pane = await openPane();

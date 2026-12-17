@@ -39,18 +39,18 @@ def extract(name):
 
 
 functions = "\n".join(extract(name) for name in (
-    "speed_curve_compute_tangents", "speed_curve_lookup", "adc_to_mouse_report"
+    "speed_curve_compute_tangents", "speed_curve_lookup", "os_mouse_radius_percent", "adc_to_mouse_report"
 ))
 program = """#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #define JOYSTICK_MAX_VALUE 2047L
 typedef struct { int16_t x, y; } JS_vals;
 typedef struct { int16_t x, y; } report_mouse_t;
 uint8_t speed_curve[2][16];
 uint8_t mouse_sens[2];
 int16_t curve_tangents[2][8];
-report_mouse_t local_mouse_report[2];
 """ + functions + r"""
 int main(void) {
     int sensitivity, byte;
@@ -64,8 +64,8 @@ int main(void) {
         for (int percent = -100; percent <= 100; percent++) {
             int raw = (abs(percent) * JOYSTICK_MAX_VALUE + 99) / 100;
             JS_vals data = {percent < 0 ? -raw : raw, 0};
-            adc_to_mouse_report(&data, 0);
-            printf("%d%c", local_mouse_report[0].x, percent == 100 ? '\n' : ' ');
+            report_mouse_t report = adc_to_mouse_report(&data, 0);
+            printf("%d%c", report.x, percent == 100 ? '\n' : ' ');
         }
     }
     return 0;
@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="via-firmware-fixtures-") as directory:
     env = dict(os.environ)
     env["PATH"] = str(Path(compiler).parent) + os.pathsep + env.get("PATH", "")
     subprocess.run(
-        [compiler, "-std=c99", str(cfile), "-o", str(executable)],
+        [compiler, "-std=c99", str(cfile), "-lm", "-o", str(executable)],
         check=True, env=env, timeout=30,
     )
     reports = subprocess.run(

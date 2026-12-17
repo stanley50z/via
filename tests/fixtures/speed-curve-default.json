@@ -9,7 +9,7 @@
     89, 92, 96, 100
   ],
   "source": "qmk_firmware/keyboards/os_keyboard_beta/os_joystick.c",
-  "functionsSha256": "7dcc767b82e4bfba75f9b9a3f8c63aa6d856ab52a518f1989fab1c55b01633e8",
+  "functionsSha256": "09378d922414357f7e67ebeff14066603d2720cfbffd867f05dba9eb69451a82",
   "percentages": "-100 through 100 inclusive",
   "cases": [
     {

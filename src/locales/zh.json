@@ -382,6 +382,7 @@
   "No-movement region": "无移动区域",
   "Pointer movement": "指针移动",
   "No pointer movement": "指针不移动",
+  "The dashed ring marks the 10% dead zone. Shading shows where saved settings stop movement.": "虚线圈表示 10% 的径向死区。阴影表示按已保存的设置，指针不会移动的区域。",
   "Shaded area: no pointer movement with saved settings.": "阴影区域：使用已保存的设置时，指针不会移动。",
   "Movement indicator unavailable. Check the connection and read or save settings again.": "移动指示器不可用。请检查连接，然后重新读取或保存设置。",
   "Failed to read joystick settings. Is a device connected?": "读取摇杆设置失败。设备是否已连接？",

@@ -36,7 +36,7 @@ Run `bun run test` from the VIA checkout. No keyboard or C compiler is needed fo
 these tests.
 
 `fixtures/joystick-mouse.json` contains 7,035 reports captured by compiling the
-current O2 firmware's `speed_curve_compute_tangents`, `speed_curve_lookup`, and
+current O2 firmware's `speed_curve_compute_tangents`, `speed_curve_lookup`, `os_mouse_radius_percent`, and
 `adc_to_mouse_report` functions with a host C compiler. It records a SHA-256 of
 those functions. It covers signed percentages -100 through 100, seven curves,
 and sensitivities 0, 20, 67, 128, and 255. The response model deliberately retains
@@ -54,9 +54,9 @@ Pass the absolute path to a host GCC with `--cc` if it is not on PATH. The captu
 script requires the O2 12-bit axis configuration (maximum 2047). Review changed
 reference data against the firmware change before accepting it.
 
-The tests also cover the 19%/sensitivity-67 regression, independent axis cutoffs,
-non-monotone curves with disjoint no-movement bands, raised origins that cause
-drift, and invalid firmware settings. The indicator describes each joystick's
+The tests also cover the 19%/sensitivity-67 regression, radial and older axis
+cutoffs, saved versus draft curves, disjoint no-movement bands, raised curve
+origins and invalid firmware settings. The indicator describes each joystick's
 contribution; opposing reports from both joysticks can still cancel each other.
 
 ## Joystick pane modes and saves

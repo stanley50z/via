@@ -14,7 +14,7 @@ for (const fixture of firmware.cases) {
       fixture.reports,
     );
     const shadedSamples = fixture.reports.map((_, i) => {
-      const percent = i - 100;
+      const percent = Math.abs(i - 100);
       const sample = Math.max(
         -100,
         Math.min(100, percent + Math.sign(percent) * 0.5),
@@ -37,10 +37,10 @@ test('shade the 19% input that produces no movement at sensitivity 67', () => {
   assert.equal(response.axisOutput(20), 1);
   assert.equal(response.axisOutput(-19), 0);
   assert.equal(response.axisOutput(-20), -1);
-  assert.deepEqual(response.noMovementRanges, [{min: -20, max: 20}]);
+  assert.deepEqual(response.noMovementRanges, [{min: 0, max: 20}]);
 });
 
-test('apply the 10% axis cutoff independently, including sensitivity 255', () => {
+test('apply the 10% radial cutoff, including sensitivity 255', () => {
   for (const [sensitivity, firstOutput] of [
     [128, 1],
     [255, 2],
@@ -48,7 +48,7 @@ test('apply the 10% axis cutoff independently, including sensitivity 255', () =>
     const response = createMouseResponse(linearCurve, sensitivity);
     assert.equal(response.axisOutput(9), 0);
     assert.equal(response.axisOutput(10), firstOutput);
-    assert.deepEqual(response.noMovementRanges, [{min: -10, max: 10}]);
+    assert.deepEqual(response.noMovementRanges, [{min: 0, max: 10}]);
   }
 });
 
@@ -62,19 +62,22 @@ test('retain separate no-movement bands in a nonmonotone custom curve', () => {
   assert.ok(response.axisOutput(25) > 0);
 });
 
-test('show no shaded region when a raised origin produces pointer drift', () => {
+test('only pre-radial firmware can drift with a raised curve origin', () => {
   const response = createMouseResponse(
     [...linear, ...linear.map(() => 255)],
     128,
   );
-  assert.equal(response.axisOutput(0), 10);
-  assert.equal(response.axisOutput(-9), 10);
-  assert.deepEqual(response.noMovementRanges, []);
+  assert.equal(response.axisOutput(0), 0);
+  assert.equal(response.axisOutput(-9), 0);
+  assert.deepEqual(response.noMovementRanges, [{min: 0, max: 10}]);
+  const legacy = createMouseResponse([...linear, ...linear.map(() => 255)], 128, false);
+  assert.equal(legacy.axisOutput(0), 10);
+  assert.deepEqual(legacy.noMovementRanges, []);
 });
 
-test('zero sensitivity shades the full input square', () => {
+test('zero sensitivity shades the full disk', () => {
   assert.deepEqual(createMouseResponse(linearCurve, 0).noMovementRanges, [
-    {min: -100, max: 100},
+    {min: 0, max: 100},
   ]);
 });
 

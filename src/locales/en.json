@@ -382,6 +382,7 @@
   "No-movement region": "No-movement region",
   "Pointer movement": "Pointer movement",
   "No pointer movement": "No pointer movement",
+  "The dashed ring marks the 10% dead zone. Shading shows where saved settings stop movement.": "The dashed ring marks the 10% dead zone. Shading shows where saved settings stop movement.",
   "Shaded area: no pointer movement with saved settings.": "Shaded area: no pointer movement with saved settings.",
   "Movement indicator unavailable. Check the connection and read or save settings again.": "Movement indicator unavailable. Check the connection and read or save settings again.",
   "Failed to read joystick settings. Is a device connected?": "Failed to read joystick settings. Is a device connected?",

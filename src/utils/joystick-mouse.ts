@@ -78,11 +78,17 @@ export function validateSpeedCurve(curve: readonly number[]) {
   }
 }
 
-// Predicts one joystick's per-axis reports and all no-movement bands from the
-// 16 saved curve bytes and sensitivity. Percentages match raw-axes command 32.
+// Command 32 appends two tagged radii. Older firmware only sends signed axes.
+export function readMouseRadius(byte: number | undefined) {
+  return byte !== undefined && byte >= 128 && byte <= 228 ? byte - 128 : null;
+}
+
+// The scalar speed is also the signed output along a single cardinal.
+// Older keyboards apply the same lookup independently on each axis.
 export function createMouseResponse(
   curve: readonly number[],
   sensitivity: number,
+  radial = true,
 ) {
   validateSpeedCurve(curve);
   if (!Number.isInteger(sensitivity) || sensitivity < 0 || sensitivity > 255) {
@@ -90,6 +96,7 @@ export function createMouseResponse(
   }
   const outputs = curveOutputs(curve);
   const axisOutput = (percent: number) => {
+    if (radial && Math.abs(percent) < 10) return 0;
     const axis = Math.abs(percent) < 10 ? 0 : Math.trunc(percent);
     const output = Math.trunc(
       (outputs[Math.abs(axis)] * (axis < 0 ? -1 : 1) * sensitivity) / 3264,
@@ -98,15 +105,14 @@ export function createMouseResponse(
   };
   const noMovementRanges: {min: number; max: number}[] = [];
   let start: number | null = null;
-  for (let percent = -100; percent <= 101; percent++) {
+  for (let percent = radial ? 0 : -100; percent <= 101; percent++) {
     if (percent <= 100 && axisOutput(percent) === 0) {
       if (start === null) start = percent;
     } else if (start !== null) {
       const end = percent - 1;
-      // HID percentages truncate toward zero. E.g. -19..19 covers the
-      // physical interval (-20,20), not a radius-19 circle.
+      // Truncation makes a last silent sample of 19 cover up to 20%.
       noMovementRanges.push({
-        min: Math.max(-100, start <= 0 ? start - 1 : start),
+        min: radial ? start : Math.max(-100, start <= 0 ? start - 1 : start),
         max: Math.min(100, end >= 0 ? end + 1 : end),
       });
       start = null;

@@ -19,7 +19,8 @@ The name is retained for continuity; the tooltip identifies it as an O2 approxim
 - Side changes update the highlighted preset to match that side's curve.
 - Selecting a preset edits a draft only. Save Left/Right Curve writes that side; Save Both writes both current drafts. Select QMK Default separately on each side before Save Both if both should change.
 - Firmware **Restore Defaults** uses the new curve for both sides and also resets the other settings. It restores sensitivity to 128/128 for the `via` keymap or 67/255 for `stanley50z`.
-- The editor's floating-point spline is a visual aid, not an exact pointer-report model. The movement predictor uses the actual fixed-point rules. The fit deliberately preserves those existing rules so saved custom curves keep their behavior.
+- The movement predictor uses the firmware's fixed-point curve and saved sensitivity. On radial firmware it reads the two tagged radii after the four signed percentages in command 32. The dashed ring marks the 10% dead zone. Shading covers all radii where integer speed is zero, including any flat sections in the curve. A moving stick can still produce an occasional zero report while fractions accumulate.
+- Older firmware sends no tagged radii. The monitor then models its independent axis cutoffs, including drift with a raised first point.
 
 ## Validation
 
